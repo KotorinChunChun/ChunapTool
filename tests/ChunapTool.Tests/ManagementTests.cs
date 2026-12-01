@@ -76,6 +76,7 @@ internal static class ManagementTests
         {
             Contains("\"result\":\"refused\"", Send(id, "{\"command\":\"status\",\"expectedPid\":1.5}"), "整数でない期待PIDは拒否");
             Contains("\"result\":\"completed\"", Send(id, "status"), "整数でない期待PIDの後も受付を継続");
+            Contains("\"version\":\"" + ChunapTool.Core.ProductVersion.FromAssembly(typeof(ManagementTests).Assembly) + "\"", Send(id, "status"), "管理IPCは第4成分を保持");
             _ = TrySend(id, new string('x', ManagementEndpoint.MaximumRequestLength * 2));
             Contains("\"result\":\"completed\"", Send(id, "status"), "長すぎる要求の後も受付を継続");
             _ = TrySend(id, "{\"command\":");

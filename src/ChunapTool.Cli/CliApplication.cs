@@ -395,8 +395,8 @@ internal sealed class CliApplication(IWindowService windows, IWindowTargetPicker
     {
         get
         {
-            var version = typeof(CliApplication).Assembly.GetName().Version!;
-            return $"{version.Major}.{version.Minor}.{version.Build}";
+            var version = ProductVersion.FromAssembly(typeof(CliApplication).Assembly);
+            return version;
         }
     }
 

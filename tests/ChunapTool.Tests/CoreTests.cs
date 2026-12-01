@@ -6,10 +6,22 @@ internal static class CoreTests
 {
     private static readonly WindowIdentity Target = new((nint)123, 456);
 
+    private static void VersionFormatting()
+    {
+        foreach (var (assembly, declared, expected) in new[] {
+            ("0.1.3.0", "0.1.3+commit", "0.1.3"),
+            ("0.1.3.1", "0.1.3.1+commit", "0.1.3.1"),
+            ("0.1.3.10", "0.1.3.10", "0.1.3.10"),
+            ("0.1.3.0", "0.1.3.0", "0.1.3.0"),
+            ("0.1.3.1", "0.1.3", "0.1.3.1") })
+            if (ProductVersion.Format(Version.Parse(assembly), declared) != expected)
+                throw new Exception($"版の表示不一致: {declared} / {expected}");
+    }
     public static int Run()
     {
         (string Name, Action Execute)[] tests =
         [
+            ("3成分と訂正版の4成分を省略せず表示する", VersionFormatting),
             ("画面外許可では座標を維持して最小サイズだけを適用", GeometryAllowOutside),
             ("作業領域内の要求は変更しない", GeometryAlreadyInside),
             ("領域を越える位置とサイズを制限", GeometryOversized),
