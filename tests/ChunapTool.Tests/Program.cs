@@ -8,6 +8,12 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args.SequenceEqual(new[] { "--version-contract" }))
+        {
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {
+                version = ProductVersion.FromAssembly(typeof(WindowTitle).Assembly), title = WindowTitle.Create() }));
+            return 0;
+        }
         if (args.Length == 2 && args[0] == "--management-tests")
         {
             var directory = Path.GetFullPath(args[1]);
