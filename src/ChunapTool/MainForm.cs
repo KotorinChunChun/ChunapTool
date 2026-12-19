@@ -250,14 +250,24 @@ public sealed class MainForm : BrandedForm
         finally { syncingAspect = false; }
     }
 
-    private void BuildPresetMenu()
+    internal void BuildPresetMenu()
     {
         presetMenu.Items.Clear();
         try
         {
-            foreach (var preset in presets.Load())
+            var items = presets.Load();
+            var load = autoApply.Checked || items.Count == 0 ? null : new ToolStripMenuItem("入力欄に読み込む");
+            foreach (var preset in items)
+            {
                 presetMenu.Items.Add(preset.ToString(), null, async (_, _) => await ApplyPresetAsync(preset));
+                load?.DropDownItems.Add(preset.ToString(), null, (_, _) => LoadPresetInputs(preset));
+            }
             if (presetMenu.Items.Count == 0) presetMenu.Items.Add(new ToolStripMenuItem("（プリセットはありません）") { Enabled = false });
+            else if (load is not null)
+            {
+                presetMenu.Items.Add(new ToolStripSeparator());
+                presetMenu.Items.Add(load);
+            }
         }
         catch (Exception ex) when (ex is SettingsException or IOException or UnauthorizedAccessException)
         {
@@ -266,6 +276,29 @@ public sealed class MainForm : BrandedForm
         }
         presetMenu.Items.Add(new ToolStripSeparator());
         presetMenu.Items.Add("プリセットの管理…", null, (_, _) => OpenPresetEditor());
+    }
+
+    internal void LoadPresetInputs(Preset preset)
+    {
+        if (autoApply.Checked || !presetButton.Enabled || current is null) return;
+        if ((preset.Basis == BoundsBasis.Client || CurrentBasis == BoundsBasis.Client) && current.ClientBounds is null)
+        {
+            SetStatus("中身のサイズを取得できないため、読み込めません。", true);
+            return;
+        }
+        var frame = BoundsBases.ToFrame(new WindowBounds(0, 0, preset.Width, preset.Height), current, preset.Basis);
+        var size = BoundsBases.FromFrame(frame, current, CurrentBasis);
+        if (size.Width < numbers[2].Minimum || size.Height < numbers[3].Minimum ||
+            size.Width > numbers[2].Maximum || size.Height > numbers[3].Maximum)
+        {
+            SetStatus("換算後のサイズが入力範囲外です。基準をプリセットに合わせてください。", true);
+            return;
+        }
+        WriteBounds(InputBounds() with { Width = size.Width, Height = size.Height });
+        if (keepAspect.Checked) aspectRatio = AspectRatio.Of(size.Width, size.Height);
+        dirty = true;
+        editRevision++;
+        SetStatus($"「{preset.Name}」を入力欄に読み込みました。未適用です。");
     }
 
     // プリセットは位置を変えず、プリセットの基準で幅・高さだけを変える。比率固定中はプリセットの比率に切り替える。
@@ -298,7 +331,7 @@ public sealed class MainForm : BrandedForm
         tooltip.SetToolTip(undo, "対象の位置・サイズ・最大化状態を一つ前へ戻します。\n最大100手。対象を切り替えると履歴をリセットします。");
         tooltip.SetToolTip(basis, "X/Y/W/Hの基準を選びます。\n枠: 見えるウィンドウ枠 / 中身: タイトルバーと枠を除いたクライアント領域");
         tooltip.SetToolTip(keepAspect, "幅か高さを編集すると、縦横比を保つようにもう一方を更新します。\n比率は固定をONにした時点のサイズか、選んだプリセットの比率です。");
-        tooltip.SetToolTip(presetButton, "登録したサイズを選ぶと、位置を変えずにサイズを反映します。\n「プリセットの管理…」で追加・変更・並べ替えができます。");
+        tooltip.SetToolTip(presetButton, "プリセットを選ぶとすぐにサイズを反映します。\n自動反映OFFでは「入力欄に読み込む」で適用前に編集できます。\n「プリセットの管理…」で追加・変更・並べ替えができます。");
         UpdateMaximizeTooltip(false);
         UpdatePreviewTooltip();
     }

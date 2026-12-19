@@ -41,6 +41,7 @@ public static class UiTests
             ("基準の切替で未適用の値を同じ枠として保つ", ClientBasisPendingEdit),
             ("比率固定で幅と高さを連動し、収めるときも比率を保つ", KeepAspect),
             ("プリセットは位置を保ってサイズだけ反映", ApplyPreset),
+            ("プリセットを未適用のまま現在の基準へ換算して読み込む", LoadPresetInputs),
             ("プリセットの管理画面で追加・変更・並べ替え・削除", PresetEditor),
             ("GUIの設定を項目ごとに保存し、次の起動で復元", GuiSettingsPersist),
             ("読めない設定は退避して既定値で起動し理由を表示", GuiSettingsBroken),
@@ -717,6 +718,38 @@ public static class UiTests
         var ratio = screen.Form.aspectRatio;
         True(ratio is { } value && Math.Abs(value - 720.0 / 1280) < 1e-9, "比率固定中はプリセットの比率にする");
         Equal(3, screen.Form.history.Count, "プリセットの反映もUndoできる");
+    }
+
+    private static void LoadPresetInputs()
+    {
+        using var screen = new TestScreen();
+        screen.Select(0);
+        var form = screen.Form;
+        var client = new Preset("中身", 640, 360);
+        form.presets.Update(_ => [client]);
+        form.BuildPresetMenu();
+        True(!form.presetMenu.Items.OfType<ToolStripMenuItem>().Any(item => item.HasDropDownItems), "自動反映中は即時適用だけ");
+        form.autoApply.Checked = false;
+        form.keepAspect.Checked = true;
+        screen.Numbers[0].Value = 50;
+        screen.Numbers[1].Value = 60;
+        form.BuildPresetMenu();
+        var load = form.presetMenu.Items.OfType<ToolStripMenuItem>().Single(item => item.HasDropDownItems);
+        load.DropDownItems[0].PerformClick();
+        form.RefreshState(false);
+        EqualValues([50, 60, 656, 399], screen.Numbers, "位置を保って枠へ換算");
+        screen.Numbers[2].Value = 1312;
+        Equal(798m, screen.Numbers[3].Value, "換算後の比率を固定");
+        form.basis.SelectedIndex = 1;
+        form.LoadPresetInputs(new Preset("枠", 816, 639, BoundsBasis.Frame));
+        EqualValues([58, 91, 800, 600], screen.Numbers, "中身へ換算");
+        form.LoadPresetInputs(new Preset("小さすぎる枠", 32, 32, BoundsBasis.Frame));
+        EqualValues([58, 91, 800, 600], screen.Numbers, "入力できない場合は保持");
+        Equal(0, screen.Service.Mutations, "読み込みだけでは窓は動かない");
+        Equal(0, form.history.Count, "読み込みだけでは履歴に追加しない");
+        screen.Await(form.ApplyAsync());
+        Equal(new WindowBounds(50, 60, 816, 639), screen.Service.GetState(FakeWindows.First)!.Bounds, "適用後の枠");
+        Equal(1, form.history.Count, "まとめて一手");
     }
 
     private static void PresetEditor()
