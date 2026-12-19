@@ -266,9 +266,13 @@ internal static class ThumbnailTests
             Capture = new FakeCapture { Block = block };
             Form = new ThumbnailPickerForm(Windows, Capture, First.Identity, "", passive: true);
             True(Form.Opacity == 0 && !Form.TopMost && !Form.ShowInTaskbar);
+            // 手動撮影の試験に、負荷次第でDoEvents中に発火する定期撮影を混ぜない。
+            Form.Shown += (_, _) =>
+            {
+                Form.captureTimer.Stop();
+                Form.catalogTimer.Stop();
+            };
             Form.Show(); Application.DoEvents();
-            Form.captureTimer.Stop();
-            Form.catalogTimer.Stop();
         }
         public void Dispose() { Form.Close(); Form.Dispose(); Application.DoEvents(); }
     }

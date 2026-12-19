@@ -37,6 +37,7 @@ public static class UiTests
             ("拒否された自動補正を同じ状態で繰り返さない", AutoConstrainRetry),
             ("変更の待機中に閉じても破棄した画面へ更新しない", DisposeDuringMutation),
             ("中身の基準で表示し、見える枠へ換算して反映", ClientBasis),
+            ("指定値と作業領域内の補正値と実測値を区別", BoundsFeedback),
             ("基準の切替で未適用の値を同じ枠として保つ", ClientBasisPendingEdit),
             ("比率固定で幅と高さを連動し、収めるときも比率を保つ", KeepAspect),
             ("プリセットは位置を保ってサイズだけ反映", ApplyPreset),
@@ -581,6 +582,7 @@ public static class UiTests
         screen.Form.RefreshState(false);
         screen.AwaitIdle();
         Equal(new WindowBounds(0, 80, 500, 340), screen.Service.GetState(FakeWindows.First)!.Bounds, "外部移動を作業領域へ補正");
+        True(screen.Form.status.Text.Contains("X -150 → 0px"), "自動補正前の座標を表示");
         Equal(1, screen.Form.history.Count, "外部移動と補正を一手として保持");
 
         screen.Await(screen.Form.UndoAsync());
@@ -642,6 +644,25 @@ public static class UiTests
         EqualValues([128, 111, 640, 360], screen.Numbers, "反映後も中身の値を表示");
         screen.Form.basis.SelectedIndex = 0;
         EqualValues([120, 80, 656, 399], screen.Numbers, "枠の基準へ戻す");
+    }
+
+    private static void BoundsFeedback()
+    {
+        using var screen = new TestScreen();
+        screen.Select(0);
+        screen.Form.autoApply.Checked = false;
+        screen.Service.MinimumWidth = 700;
+        screen.Await(screen.Form.ApplyPresetAsync(new Preset("小", 640, 360)));
+        var text = screen.Form.status.Text;
+        True(text.Contains("中身 幅 640 → 684px") && !text.Contains("作業領域"), text);
+        screen.Numbers[0].Value = -50;
+        screen.Numbers[2].Value = 800;
+        screen.Await(screen.Form.ApplyAsync());
+        text = screen.Form.status.Text;
+        True(text.Contains("枠 X -50 → 0px") && text.Contains("作業領域") && !text.Contains("幅"), text);
+        screen.Numbers[0].Value = 100;
+        screen.Await(screen.Form.ApplyAsync());
+        Equal("位置・サイズを反映しました。", screen.Form.status.Text, "一致すれば通常表示");
     }
 
     private static void ClientBasisPendingEdit()
@@ -898,6 +919,7 @@ public static class UiTests
         public int StateReads { get; private set; }
         public int Enumerations { get; private set; }
         public bool RejectApplyBounds { get; set; }
+        public int MinimumWidth { get; set; }
         public bool IsLeftButtonDown => false;
 
         public IReadOnlyList<WindowEntry> Enumerate(string filter)
@@ -925,7 +947,7 @@ public static class UiTests
                 throw new InvalidOperationException("検証用サービスが位置変更を拒否しました。");
             }
 
-            states[target] = MakeState(target, bounds);
+            states[target] = MakeState(target, bounds with { Width = Math.Max(MinimumWidth, bounds.Width) });
         }
 
         public void SetMaximized(WindowIdentity target, bool maximized)

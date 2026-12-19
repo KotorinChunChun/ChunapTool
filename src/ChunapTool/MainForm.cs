@@ -470,7 +470,7 @@ public sealed class MainForm : BrandedForm
                 if (bounded != state.Bounds && lastConstraintAttempt != (state.Bounds, workArea))
                 {
                     lastConstraintAttempt = (state.Bounds, workArea);
-                    _ = ApplyBoundsAsync(bounded, autoConstrain: true);
+                    _ = ApplyBoundsAsync(state.Bounds, autoConstrain: true);
                     return;
                 }
             }
@@ -538,18 +538,46 @@ public sealed class MainForm : BrandedForm
 
     private async Task ApplyRequestAsync(BoundsRequest request, string message = "位置・サイズを反映しました。", bool autoConstrain = false)
     {
-        await MutateAsync(message, before =>
+        WindowBounds requested = default;
+        BoundsPlan? plan = null;
+        await MutateAsync(actual => BoundsStatus(message, request.Basis, requested, plan!, actual), before =>
         {
-            var desired = WindowOperations.Plan(before, request, windows.GetWorkArea(before.Target), allowOutside.Checked).Frame;
+            requested = request.Resolve(BoundsBases.Read(before, request.Basis));
+            plan = WindowOperations.Plan(before, request, windows.GetWorkArea(before.Target), allowOutside.Checked);
+            var desired = plan.Frame;
             windows.ApplyBounds(before.Target, desired);
             return state => WindowOperations.BoundsCompleted(state, before, desired);
         }, observeBefore: !autoConstrain, readGeometry: !autoConstrain || autoRead.Checked, keepGeometryEditable: true);
     }
 
+    private static string BoundsStatus(string success, BoundsBasis basis, WindowBounds requested, BoundsPlan plan, WindowState actual)
+    {
+        if (basis == BoundsBasis.Client && actual.ClientBounds is null)
+            return "反映後の中身の位置・サイズを確認できません。";
+
+        var result = BoundsBases.Read(actual, basis);
+        if (requested == result && plan.InBasis == result) return success;
+
+        var changes = new List<string>();
+        void Compare(string field, int input, int planned, int measured)
+        {
+            if (input == planned && planned == measured) return;
+            var intermediate = input != planned && planned != measured ? $" → {planned}" : "";
+            changes.Add($"{field} {input}{intermediate} → {measured}px");
+        }
+        Compare("X", requested.X, plan.InBasis.X, result.X);
+        Compare("Y", requested.Y, plan.InBasis.Y, result.Y);
+        Compare("幅", requested.Width, plan.InBasis.Width, result.Width);
+        Compare("高さ", requested.Height, plan.InBasis.Height, result.Height);
+        var reason = string.Join("", plan.Warnings);
+        if (plan.InBasis != result) reason += "反映後の値が指定と異なります。";
+        return $"{(basis == BoundsBasis.Client ? "中身" : "枠")} {string.Join("、", changes)}。{reason}";
+    }
+
     private async Task MaximizeAsync()
     {
         var desired = maximize.Checked;
-        await MutateAsync(desired ? "最大化しました。" : "通常の位置・サイズに戻しました。", before =>
+        await MutateAsync(_ => desired ? "最大化しました。" : "通常の位置・サイズに戻しました。", before =>
         {
             windows.SetMaximized(before.Target, desired);
             return state => WindowOperations.MaximizeCompleted(state, desired);
@@ -558,7 +586,7 @@ public sealed class MainForm : BrandedForm
 
     internal async Task UndoAsync()
     {
-        await MutateAsync("直前の状態に戻しました。", before =>
+        await MutateAsync(_ => "直前の状態に戻しました。", before =>
         {
             history.Observe(before);
             if (!history.TryPeekUndo(out var target) || target is null)
@@ -568,7 +596,7 @@ public sealed class MainForm : BrandedForm
         }, isUndo: true);
     }
 
-    private async Task MutateAsync(string message, Func<WindowState, Func<WindowState, bool>> begin, bool isUndo = false, bool observeBefore = true, bool readGeometry = true, bool keepGeometryEditable = false)
+    private async Task MutateAsync(Func<WindowState, string> message, Func<WindowState, Func<WindowState, bool>> begin, bool isUndo = false, bool observeBefore = true, bool readGeometry = true, bool keepGeometryEditable = false)
     {
         if (busy || selected is null) return;
         editDelay.Stop();
@@ -588,7 +616,7 @@ public sealed class MainForm : BrandedForm
             var hasPendingEdits = editRevision != revision;
             if (!hasPendingEdits) dirty = false;
             if (readGeometry && !hasPendingEdits) WriteState(actual); else WriteMaximized(actual);
-            SetStatus(message);
+            SetStatus(message(actual));
         }
         // 待機中に画面を閉じた場合は、破棄した画面へ結果を書かない。
         catch (OperationCanceledException) when (IsDisposed) { }
