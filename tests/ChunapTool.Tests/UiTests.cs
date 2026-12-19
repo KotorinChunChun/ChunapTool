@@ -32,6 +32,7 @@ public static class UiTests
             ("対象終了後は編集・適用・Undoを無効化", TargetClosed),
             ("最小ウィンドウサイズでも全操作を画面内に配置", MinimumLayout),
             ("ポーリング前の外部変更もUndo開始時に取り込む", UndoLatestExternalChange),
+            ("戻す前に復元位置・基準・最大化状態を確認できる", UndoPreview),
             ("スナップ中の位置へのUndoは見える位置の一致で完了とする", UndoSnappedState),
             ("画面外への移動と自動補正を1操作として戻す", AutoConstrainAsOneStep),
             ("拒否された自動補正を同じ状態で繰り返さない", AutoConstrainRetry),
@@ -530,6 +531,30 @@ public static class UiTests
                 $"{number.AccessibleName}と左ラベルの縦中心を1px以内に揃える");
             Console.WriteLine($"座標欄実測 {number.AccessibleName}: Y={number.Top} H={number.Height}, ラベルY={label.Top} H={label.Height}");
         }
+    }
+
+    private static void UndoPreview()
+    {
+        using var screen = new TestScreen();
+        screen.Select(0);
+        var form = screen.Form;
+        string Preview() => form.undo.AccessibleDescription ?? "";
+        screen.Service.UpdateFirst(new WindowBounds(300, 90, 700, 500));
+        form.RefreshState(false);
+        True(Preview().Contains("通常表示・枠") && Preview().Contains("X 120　Y 80　幅 500　高さ 340"), Preview());
+        form.basis.SelectedIndex = 1;
+        True(Preview().Contains("中身") && Preview().Contains("X 128　Y 111　幅 484　高さ 301"), Preview());
+        Equal(1, form.history.Count, "基準を変えても履歴を消費しない");
+        screen.Service.SetShowCommand(FakeWindows.First, 3);
+        form.RefreshState(false);
+        screen.Service.SetShowCommand(FakeWindows.First, 1);
+        form.RefreshState(false);
+        True(Preview().Contains("最大化・中身"), Preview());
+        screen.Await(form.UndoAsync());
+        True(screen.Service.GetState(FakeWindows.First)!.IsMaximized, "予告した最大化に戻った");
+        True(Preview().Contains("通常表示・中身"), "次の復元先に更新");
+        screen.Select(1);
+        True(!Preview().Contains("次の復元先") && !form.undo.Enabled, "切り替え前の窓を表示しない");
     }
 
     private static void UndoLatestExternalChange()

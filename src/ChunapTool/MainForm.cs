@@ -26,6 +26,7 @@ public sealed class MainForm : BrandedForm
     internal readonly WindowHistory history = new();
     internal readonly DwmPreview preview = new();
     private readonly ToolTip tooltip = new() { ShowAlways = true, InitialDelay = 500, ReshowDelay = 100, AutoPopDelay = 10000 };
+    private (WindowState? Target, BoundsBasis Basis)? undoPreview;
     internal readonly TextBox search = new() { Dock = DockStyle.Fill, PlaceholderText = "タイトルまたは実行ファイル名", AccessibleName = "検索" };
     internal readonly ComboBox targets = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "対象ウィンドウ", DropDownWidth = 800 };
     internal readonly Button refresh = new() { Text = "更新", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(75, 0) };
@@ -155,6 +156,13 @@ public sealed class MainForm : BrandedForm
         maximize.CheckedChanged += async (_, _) => { if (!reading) await MaximizeAsync(); };
         apply.Click += async (_, _) => await ApplyAsync();
         undo.Click += async (_, _) => await UndoAsync();
+        undo.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.F1) return;
+            e.SuppressKeyPress = true;
+            if (!passive && undo.AccessibleDescription is { } text) tooltip.Show(text, undo, 0, undo.Height, tooltip.AutoPopDelay);
+        };
+        undo.Leave += (_, _) => tooltip.Hide(undo);
         foreach (var number in numbers)
         {
             number.ValueChanged += (_, _) =>
@@ -224,6 +232,7 @@ public sealed class MainForm : BrandedForm
         }
         else WriteState(current);
         if (keepAspect.Checked) aspectRatio = CurrentAspect();
+        UpdateUndoTooltip();
     }
 
     private double CurrentAspect()
@@ -328,12 +337,32 @@ public sealed class MainForm : BrandedForm
         tooltip.SetToolTip(allowOutside, "モニターの作業領域外への移動・サイズ指定を許可します。\nOFFでは反映時に作業領域（タスクバーを除く）へ収めます。");
         tooltip.SetToolTip(alwaysOnTop, "ChunapToolを他のウィンドウより手前に表示します。");
         tooltip.SetToolTip(apply, "入力した位置・サイズを対象へ反映します。\n「自動反映」がOFFのときに使用できます。");
-        tooltip.SetToolTip(undo, "対象の位置・サイズ・最大化状態を一つ前へ戻します。\n最大100手。対象を切り替えると履歴をリセットします。");
+        UpdateUndoTooltip();
         tooltip.SetToolTip(basis, "X/Y/W/Hの基準を選びます。\n枠: 見えるウィンドウ枠 / 中身: タイトルバーと枠を除いたクライアント領域");
         tooltip.SetToolTip(keepAspect, "幅か高さを編集すると、縦横比を保つようにもう一方を更新します。\n比率は固定をONにした時点のサイズか、選んだプリセットの比率です。");
         tooltip.SetToolTip(presetButton, "プリセットを選ぶとすぐにサイズを反映します。\n自動反映OFFでは「入力欄に読み込む」で適用前に編集できます。\n「プリセットの管理…」で追加・変更・並べ替えができます。");
         UpdateMaximizeTooltip(false);
         UpdatePreviewTooltip();
+    }
+
+    private void UpdateUndoTooltip()
+    {
+        const string help = "最大100手。対象を切り替えると履歴をリセットします。";
+        history.TryPeekUndo(out var target);
+        if (undoPreview == (target, CurrentBasis)) return;
+        undoPreview = (target, CurrentBasis);
+        string text = "対象の位置・サイズ・最大化状態を一つ前へ戻します。\n" + help;
+        if (target is not null)
+        {
+            var client = CurrentBasis == BoundsBasis.Client && target.ClientBounds is not null;
+            var bounds = BoundsBases.Read(target, CurrentBasis);
+            var mode = target.IsMaximized ? "最大化" : "通常表示";
+            text = $"次の復元先（{mode}・{(client ? "中身" : "枠")}）\n" +
+                $"X {bounds.X}　Y {bounds.Y}　幅 {bounds.Width}　高さ {bounds.Height} px\n" + help;
+        }
+        if (undo.Focused && !passive) tooltip.Hide(undo);
+        undo.AccessibleDescription = text;
+        tooltip.SetToolTip(undo, text);
     }
 
     private void UpdateMaximizeTooltip(bool isMaximized)
@@ -683,6 +712,7 @@ public sealed class MainForm : BrandedForm
         apply.Enabled = editable && !autoApply.Checked;
         undo.Enabled = exists && available && history.Count > 0;
         undo.Text = history.Count == 0 ? "戻す" : $"戻す ({history.Count})";
+        UpdateUndoTooltip();
         maximize.Enabled = exists && available && !current!.IsMinimized && (current.CanMaximize || current.IsMaximized);
         autoRead.Enabled = exists && available;
         autoApply.Enabled = exists && available;
