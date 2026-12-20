@@ -4,11 +4,11 @@ Windowsのウィンドウを選んで位置やサイズを変えたり、最大�
 
 ## 起動
 
-[Releases](https://github.com/KotorinChunChun/ChunapTool/releases)の`ChunapTool-0.1.3-setup.exe`で利用者単位に導入できます。ランタイムを同梱した未署名の開発版です。KotorinToys 0.1.2以降の本体からも導入・更新・削除できます。[導入と保持・削除の手順](docs/install.md)を確認してください。
+[Releases](https://github.com/KotorinChunChun/ChunapTool/releases)の`ChunapTool-0.1.4-setup.exe`で利用者単位に導入できます。ランタイムを同梱した未署名の開発版です。KotorinToys 0.1.2以降の本体からも導入・更新・削除できます。[導入と保持・削除の手順](docs/install.md)を確認してください。
 
 v0.1.3からは設定とプリセットを`%LOCALAPPDATA%\KotorinToys\ChunapTool\settings.json`へ保存します。保存先は導入先とは別なので、更新しても設定とプリセットは失われません。Undo履歴は保存しません。
 
-Windows 11 x64向けの[ポータブル版](https://github.com/KotorinChunChun/ChunapTool/releases/tag/v0.1.3)はZIPをすべて展開し、`ChunapTool.exe`を起動します。.NET 10ランタイムを同梱しています。配布ZIPは未署名です。同じリリースの`SHA256SUMS.txt`でハッシュを確認できます。
+Windows 11 x64向けの[ポータブル版](https://github.com/KotorinChunChun/ChunapTool/releases/tag/v0.1.4)はZIPをすべて展開し、`ChunapTool.exe`を起動します。.NET 10ランタイムを同梱しています。配布ZIPは未署名です。同じリリースの`SHA256SUMS.txt`でハッシュを確認できます。
 
 v0.1.3からは位置・サイズ・最大化・プリセット・設定をコマンドラインから操作できます。`chunap.exe`は`ChunapTool.exe`と同じフォルダーにあります。使い方は[利用・開発ガイド](docs/guide.md)の「コマンドライン」を参照してください。全機能のコマンドライン化は次のv0.2.0で進めています。
 
@@ -33,7 +33,7 @@ Python、OpenCV、FFmpegの準備は不要です。録画や動画編集機能�
 
 画像から探す場合は「サムネイル選択」を押します。作業領域いっぱいに開く選択画面で画像とウィンドウ名を確認し、クリックして対象を確定します。検索結果は入力した直後に絞り込まれ、画像は1枚ずつ数秒おきに更新されます。選択または取消で画面を閉じると撮影も停止します。
 
-現在の公開版はv0.1.3です。ソースは[GitHubリポジトリ](https://github.com/KotorinChunChun/ChunapTool)、詳しくは[利用・開発ガイド](docs/guide.md)、変更と検証状況は[開発資料](dev/README.md)、移植時の抽出範囲は[v0.1.0実装記録](dev/history/v0.1.0/v0.1.0-imp.md)を参照してください。v0.1.2公開後の修正（管理pipeの受付継続、スナップ中の位置へのUndo、表示倍率125%などでの配置、二重起動時の案内ほか）は[コードレビュー修正記録](dev/research/code-review-2026-10-25/report.md)にあり、v0.1.3に含まれています。v0.1.3の内容は[v0.1.3の記録](dev/history/v0.1.3/v0.1.3-imp.md)を参照してください。
+v0.1.4では、配置の補正結果の表示、プリセットの入力欄への読み込み、「戻す」の復元先の確認に対応しました。ソースは[GitHubリポジトリ](https://github.com/KotorinChunChun/ChunapTool)、詳しくは[利用・開発ガイド](docs/guide.md)、変更と検証状況は[開発資料](dev/README.md)、移植時の抽出範囲は[v0.1.0実装記録](dev/history/v0.1.0/v0.1.0-imp.md)を参照してください。v0.1.2公開後の修正（管理pipeの受付継続、スナップ中の位置へのUndo、表示倍率125%などでの配置、二重起動時の案内ほか）は[コードレビュー修正記録](dev/research/code-review-2026-10-25/report.md)にあり、v0.1.3に含まれています。v0.1.3の内容は[v0.1.3の記録](dev/history/v0.1.3/v0.1.3-imp.md)を参照してください。
 
 KotorinToys配下の独立リポジトリです。本体からの開発版起動・停止・状態確認に対応しています。
 

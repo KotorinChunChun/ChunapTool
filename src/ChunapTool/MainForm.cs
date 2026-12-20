@@ -120,7 +120,12 @@ public sealed class MainForm : BrandedForm
             SaveGui(gui => gui with { KeepAspect = keepAspect.Checked });
         };
         presetButton.Click += (_, _) => presetMenu.Show(presetButton, new Point(0, presetButton.Height));
-        presetMenu.Opening += (_, _) => BuildPresetMenu();
+        presetMenu.Opening += (_, e) =>
+        {
+            BuildPresetMenu();
+            // 初回は項目が空のため、WinForms が設定したキャンセル判定を構築後に更新する。
+            e.Cancel = presetMenu.Items.Count == 0;
+        };
         search.TextChanged += (_, _) => ApplyTargetFilter();
         filterDelay.Tick += (_, _) => { filterDelay.Stop(); RefreshTargets(); };
         refresh.Click += (_, _) => RefreshTargets();

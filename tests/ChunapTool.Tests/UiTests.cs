@@ -42,6 +42,7 @@ public static class UiTests
             ("基準の切替で未適用の値を同じ枠として保つ", ClientBasisPendingEdit),
             ("比率固定で幅と高さを連動し、収めるときも比率を保つ", KeepAspect),
             ("プリセットは位置を保ってサイズだけ反映", ApplyPreset),
+            ("初回の操作でプリセットメニューが開く", FirstPresetOpening),
             ("プリセットを未適用のまま現在の基準へ換算して読み込む", LoadPresetInputs),
             ("プリセットの管理画面で追加・変更・並べ替え・削除", PresetEditor),
             ("GUIの設定を項目ごとに保存し、次の起動で復元", GuiSettingsPersist),
@@ -743,6 +744,21 @@ public static class UiTests
         var ratio = screen.Form.aspectRatio;
         True(ratio is { } value && Math.Abs(value - 720.0 / 1280) < 1e-9, "比率固定中はプリセットの比率にする");
         Equal(3, screen.Form.history.Count, "プリセットの反映もUndoできる");
+    }
+
+    private static void FirstPresetOpening()
+    {
+        using var screen = new TestScreen();
+        screen.Select(0);
+        var menu = screen.Form.presetMenu;
+        bool canOpen = false;
+        menu.Opening += (_, e) =>
+        {
+            canOpen = !e.Cancel && menu.Items.Count > 0;
+            e.Cancel = true; // 開く直前の状態を調べ、試験では実際のポップアップを出さない。
+        };
+        menu.Show(Point.Empty);
+        True(canOpen, "初回の項目構築後もキャンセルされている");
     }
 
     private static void LoadPresetInputs()

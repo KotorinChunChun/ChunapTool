@@ -11,7 +11,7 @@ internal sealed record FixtureOptions
     public Point? Position { get; init; }
     public Size? MinimumSize { get; init; }
     public bool TopMost { get; init; }
-    // 表示後にUIスレッドを止め続け、応答なしの対象を再現する。
+    // 標準入力を閉じるまでUIスレッドを止め、応答なしの対象を再現する。
     public bool Hung { get; init; }
     // 表示後は位置・サイズの変更を受け付けず、反映を確認できない対象を再現する。
     public bool Locked { get; init; }
@@ -84,7 +84,7 @@ internal sealed class FixtureForm : BrandedForm
                 if (!options.OwnedPassive) Opacity = 1;
             }
             _locked = options.Locked;
-            if (options.Hung) BeginInvoke(() => { while (true) Thread.Sleep(60000); });
+            if (options.Hung) BeginInvoke(() => { Console.In.ReadLine(); Close(); });
         };
     }
 

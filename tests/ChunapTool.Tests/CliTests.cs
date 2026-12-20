@@ -261,7 +261,7 @@ internal static class CliTests
                     var before = Win32.Frame(hung.Handle);
                     Equal(5, Cli("set", "--hwnd", hung.Hex, "--x", "20", "--json").ExitCode, "終了コード");
                     Equal(before, Win32.Frame(hung.Handle), "不変");
-                    hung.Process.Kill();
+                    Stop(hung.Process);
                 }),
                 ("変更を受け付けない対象は終了コード7", () =>
                 {
@@ -379,7 +379,7 @@ internal static class CliTests
         }
         finally
         {
-            if (!gui.HasExited) gui.Kill();
+            if (!gui.HasExited) Management("chunap-tool." + instance, "stop");
             if (Directory.Exists(settings)) Directory.Delete(settings, true);
         }
     }
@@ -402,7 +402,7 @@ internal static class CliTests
     private static FixtureWindow StartFixture(List<Process> fixtures, DesktopGuard? guard, string title, params string[] options)
     {
         string[] background = guard is null ? [] : ["--background"];
-        var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, ["--fixture", "--title", title, .. background, .. options]))!;
+        var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, ["--fixture", "--title", title, .. background, .. options]) { RedirectStandardInput = options.Contains("--hung") })!;
         fixtures.Add(process);
         guard?.Own(process.Id);
         var json = WaitFor(() =>
@@ -454,7 +454,9 @@ internal static class CliTests
     private static void Stop(Process process)
     {
         if (process.HasExited) return;
-        if (!process.CloseMainWindow() || !process.WaitForExit(3000)) process.Kill();
+        if (process.StartInfo.RedirectStandardInput) process.StandardInput.Close();
+        else { process.Refresh(); process.CloseMainWindow(); }
+        if (!process.WaitForExit(10000)) throw new TimeoutException("専用窓が正常終了しません。");
     }
 
     private static T WaitFor<T>(Func<T?> probe, string what) where T : class
@@ -500,7 +502,7 @@ internal static class CliTests
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(30000)) { process.Kill(); throw new TimeoutException("chunapが30秒で終了しません: " + string.Join(" ", args)); }
+        if (!process.WaitForExit(30000)) { throw new TimeoutException("chunapが30秒で終了しません: " + string.Join(" ", args)); }
         var run = new CliRun(process.ExitCode, output.Result, error.Result);
         Console.WriteLine($"  実行: chunap {string.Join(" ", args.Select(Quote))} → 終了コード {run.ExitCode}");
         return run;
